@@ -250,20 +250,43 @@ export function buildFFmpegArgs(
     } else {
       // Calibrated CRF per quality value (1-100 -> CRF)
       const q = settings.qualityValue;
+      const isHighRes = source.height > 1080;
       if (vCodec === "libx264" || vCodec === "libx265") {
         const crf = Math.round(35 - (q / 100) * 19); // Original(100)->16, High(85)->19, Balanced(70)->22, Standard(50)->25
-        args.push("-crf", String(crf), "-preset", "veryfast", "-threads", "1");
-        if (vCodec === "libx265") {
-          args.push("-x265-params", "pools=none:frame-threads=1:lookahead-slices=0");
+        args.push(
+          "-crf",
+          String(crf),
+          "-preset",
+          isHighRes ? "ultrafast" : "veryfast",
+          "-threads",
+          "1"
+        );
+        if (vCodec === "libx264") {
+          args.push("-rc-lookahead", isHighRes ? "8" : "16");
+        } else {
+          args.push("-x265-params", "pools=none:frame-threads=1:lookahead-slices=0:rc-lookahead=5");
         }
       } else if (vCodec === "libvpx-vp9" || vCodec === "libvpx") {
         const crf = Math.round(45 - (q / 100) * 23);
         const targetBitrate = q >= 85 ? "2M" : "1M";
-        args.push("-crf", String(crf), "-b:v", targetBitrate, "-threads", "1");
+        args.push(
+          "-crf",
+          String(crf),
+          "-b:v",
+          targetBitrate,
+          "-threads",
+          "1",
+          "-lag-in-frames",
+          "0",
+          "-auto-alt-ref",
+          "0",
+          "-deadline",
+          "realtime",
+          "-cpu-used",
+          isHighRes ? "8" : "6"
+        );
         if (vCodec === "libvpx-vp9") {
-          args.push("-row-mt", "0", "-deadline", "realtime", "-cpu-used", "4");
-        } else {
-          args.push("-deadline", "realtime", "-cpu-used", "4");
+          args.push("-row-mt", "0", "-tile-columns", "0", "-frame-parallel", "0");
         }
       } else if (vCodec === "libaom-av1") {
         const crf = Math.round(45 - (q / 100) * 23);
@@ -532,9 +555,7 @@ export async function runVideoConversion(
 
     const data = await ffmpeg.readFile(outputFile);
     const bytes = data instanceof Uint8Array ? data : new TextEncoder().encode(String(data));
-    const bufferCopy = new Uint8Array(bytes.byteLength);
-    bufferCopy.set(bytes);
-    const outputBlob = new Blob([bufferCopy.buffer], {
+    const outputBlob = new Blob([new Uint8Array(bytes)], {
       type: FORMAT_MAP[outputExt].mimeType,
     });
     const outputUrl = URL.createObjectURL(outputBlob);
