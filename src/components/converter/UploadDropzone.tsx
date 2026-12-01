@@ -75,9 +75,16 @@ export function UploadDropzone({
           {isProbing ? "Inspecting video file…" : "Drop your video here"}
         </h2>
         <p className="mt-1.5 text-sm text-[var(--qc-text-secondary)] max-w-md mx-auto">
-          {isProbing
-            ? "Reading container metadata, dimensions, and duration locally in your browser."
-            : "Drag and drop a single video file, or browse from your device."}
+          {isProbing ? (
+            "Reading container metadata, dimensions, and duration locally in your browser."
+          ) : (
+            <>
+              <span className="sm:hidden">Tap below to choose a video from your device.</span>
+              <span className="hidden sm:inline">
+                Drag and drop a single video file, or browse from your device.
+              </span>
+            </>
+          )}
         </p>
 
         <div className="mt-5 flex justify-center">
@@ -85,6 +92,7 @@ export function UploadDropzone({
             size="lg"
             disabled={isProbing}
             onClick={() => inputRef.current?.click()}
+            className="w-full sm:w-auto"
           >
             {isProbing ? "Validating…" : "Browse Video File"}
           </Button>

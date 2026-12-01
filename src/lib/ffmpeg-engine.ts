@@ -11,6 +11,7 @@ import type {
 import {
   FORMAT_MAP,
   getResolutionTargetHeight,
+  isMobileDevice,
 } from "@/lib/format-matrix";
 import { extractThumbnailAtMidpoint } from "@/lib/video-probe";
 
@@ -251,24 +252,32 @@ export function buildFFmpegArgs(
       // Calibrated CRF per quality value (1-100 -> CRF)
       const q = settings.qualityValue;
       const isHighRes = source.height > 1080;
+      const mobile = isMobileDevice();
       if (vCodec === "libx264" || vCodec === "libx265") {
         const crf = Math.round(35 - (q / 100) * 19); // Original(100)->16, High(85)->19, Balanced(70)->22, Standard(50)->25
         args.push(
           "-crf",
           String(crf),
           "-preset",
-          isHighRes ? "ultrafast" : "veryfast",
+          mobile || isHighRes ? "ultrafast" : "veryfast",
           "-threads",
           "1"
         );
         if (vCodec === "libx264") {
-          args.push("-rc-lookahead", isHighRes ? "8" : "16");
+          args.push("-rc-lookahead", mobile ? "4" : isHighRes ? "8" : "16");
         } else {
           args.push("-x265-params", "pools=none:frame-threads=1:lookahead-slices=0:rc-lookahead=5");
         }
       } else if (vCodec === "libvpx-vp9" || vCodec === "libvpx") {
         const crf = Math.round(45 - (q / 100) * 23);
         const targetBitrate = q >= 85 ? "2M" : "1M";
+        const cpuUsed = mobile
+          ? vCodec === "libvpx"
+            ? "10"
+            : "8"
+          : isHighRes
+          ? "8"
+          : "6";
         args.push(
           "-crf",
           String(crf),
@@ -283,7 +292,7 @@ export function buildFFmpegArgs(
           "-deadline",
           "realtime",
           "-cpu-used",
-          isHighRes ? "8" : "6"
+          cpuUsed
         );
         if (vCodec === "libvpx-vp9") {
           args.push("-row-mt", "0", "-tile-columns", "0", "-frame-parallel", "0");
@@ -726,10 +735,13 @@ async function verifyOutputBlob(
 
     const onLoaded = async () => {
       cleanup();
-      const thumb = await extractThumbnailAtMidpoint(
-        video,
-        Number.isFinite(video.duration) ? video.duration : source.durationSeconds
-      ).catch(() => null);
+      const thumb =
+        isMobileDevice() && source.thumbnailUrl
+          ? source.thumbnailUrl
+          : await extractThumbnailAtMidpoint(
+              video,
+              Number.isFinite(video.duration) ? video.duration : source.durationSeconds
+            ).catch(() => null);
       resolve({
         playable: true,
         duration: Number.isFinite(video.duration) ? video.duration : null,

@@ -92,7 +92,56 @@ export function SettingsPanel({
       </div>
 
       {/* Basic Settings (Always Visible) */}
-      <Card className="p-4 sm:p-5">
+      <Card className="p-4 sm:p-5 space-y-4">
+        {/* 1-Tap Quick Mode (Mobile-friendly) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--qc-border)]">
+          <span className="text-xs font-semibold text-[var(--qc-text-secondary)]">
+            Quick Mode:
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {source.height > 720 && (
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() =>
+                  onChange({
+                    ...settings,
+                    resolution: "720p",
+                    qualityPreset: "balanced",
+                    qualityValue: 70,
+                  })
+                }
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer touch-manipulation ${
+                  settings.resolution === "720p" && settings.qualityPreset === "balanced"
+                    ? "bg-[var(--qc-purple-soft)] border-[var(--qc-purple)] text-[var(--qc-purple)]"
+                    : "bg-[var(--qc-surface-muted)] border-[var(--qc-border)] text-[var(--qc-text-secondary)] hover:border-[var(--qc-purple)]/50"
+                }`}
+              >
+                Mobile Fast (720p)
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() =>
+                onChange({
+                  ...settings,
+                  resolution: "original",
+                  qualityPreset: "original",
+                  qualityValue: 100,
+                })
+              }
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer touch-manipulation ${
+                settings.resolution === "original" && settings.qualityPreset === "original"
+                  ? "bg-[var(--qc-purple-soft)] border-[var(--qc-purple)] text-[var(--qc-purple)]"
+                  : "bg-[var(--qc-surface-muted)] border-[var(--qc-border)] text-[var(--qc-text-secondary)] hover:border-[var(--qc-purple)]/50"
+              }`}
+            >
+              Original (100%)
+            </button>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {/* Resolution */}
           <div>

@@ -45,7 +45,7 @@ export function FormatSelector({
               aria-checked={isSelected}
               disabled={isOriginal || disabled}
               onClick={() => onSelectFormat(fmt.id)}
-              className={`relative text-left rounded-xl p-3.5 border transition-all duration-150 cursor-pointer disabled:cursor-not-allowed ${
+              className={`relative text-left rounded-xl p-3.5 min-h-[44px] border transition-all duration-150 cursor-pointer touch-manipulation active:scale-[0.98] disabled:cursor-not-allowed ${
                 isOriginal
                   ? "bg-[var(--qc-surface-muted)]/70 border-[var(--qc-border)] opacity-60"
                   : isSelected

@@ -127,6 +127,11 @@ export function detectContainerFromFile(file: File): VideoFormat | null {
   return null;
 }
 
+export function isMobileDevice(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+
 export function getDefaultOutputFormat(sourceFormat: VideoFormat): VideoFormat {
   if (sourceFormat === "mp4") return "webm";
   return "mp4";
@@ -136,9 +141,10 @@ export function createDefaultSettings(
   source: SourceVideoMetadata
 ): ConversionSettings {
   const outputFormat = getDefaultOutputFormat(source.container);
+  const mobile = isMobileDevice();
   return {
     outputFormat,
-    resolution: "original",
+    resolution: mobile && source.height > 720 ? "720p" : "original",
     fps: "original",
     qualityPreset: "balanced",
     qualityValue: 70,
