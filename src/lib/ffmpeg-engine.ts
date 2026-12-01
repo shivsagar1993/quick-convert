@@ -270,7 +270,6 @@ export function buildFFmpegArgs(
         }
       } else if (vCodec === "libvpx-vp9" || vCodec === "libvpx") {
         const crf = Math.round(45 - (q / 100) * 23);
-        const targetBitrate = q >= 85 ? "2M" : "1M";
         const cpuUsed = mobile
           ? vCodec === "libvpx"
             ? "10"
@@ -278,24 +277,50 @@ export function buildFFmpegArgs(
           : isHighRes
           ? "8"
           : "6";
-        args.push(
-          "-crf",
-          String(crf),
-          "-b:v",
-          targetBitrate,
-          "-threads",
-          "1",
-          "-lag-in-frames",
-          "0",
-          "-auto-alt-ref",
-          "0",
-          "-deadline",
-          "realtime",
-          "-cpu-used",
-          cpuUsed
-        );
         if (vCodec === "libvpx-vp9") {
-          args.push("-row-mt", "0", "-tile-columns", "0", "-frame-parallel", "0");
+          args.push(
+            "-crf",
+            String(crf),
+            "-b:v",
+            "0",
+            "-threads",
+            "1",
+            "-lag-in-frames",
+            "0",
+            "-auto-alt-ref",
+            "0",
+            "-deadline",
+            "realtime",
+            "-cpu-used",
+            cpuUsed,
+            "-row-mt",
+            "0",
+            "-tile-columns",
+            "0",
+            "-frame-parallel",
+            "0"
+          );
+        } else {
+          // libvpx (VP8) realtime mode works reliably with target bitrate + qmin/qmax (avoid -crf + realtime OOM)
+          const targetBitrate = q >= 85 ? "2M" : q >= 60 ? "1200k" : "800k";
+          args.push(
+            "-b:v",
+            targetBitrate,
+            "-qmin",
+            "4",
+            "-qmax",
+            "48",
+            "-threads",
+            "1",
+            "-lag-in-frames",
+            "0",
+            "-auto-alt-ref",
+            "0",
+            "-deadline",
+            "realtime",
+            "-cpu-used",
+            cpuUsed
+          );
         }
       } else if (vCodec === "libaom-av1") {
         const crf = Math.round(45 - (q / 100) * 23);
@@ -396,7 +421,11 @@ export async function runVideoConversion(
   source: SourceVideoMetadata,
   settings: ConversionSettings,
   callbacks: ConversionCallbacks,
-  options: { forceSingleThread?: boolean; abortSignal?: AbortSignal } = {}
+  options: {
+    forceSingleThread?: boolean;
+    abortSignal?: AbortSignal;
+    _memoryRetryRes?: "720p" | "480p";
+  } = {}
 ): Promise<ConversionResult> {
   const startWall = performance.now();
   let isMultithreaded = false;
@@ -633,6 +662,48 @@ export async function runVideoConversion(
     if (isMemory || /RuntimeError|Aborted/i.test(msg)) {
       terminateFFmpeg();
     }
+
+    // Automatic memory-safe fallback: if high-res conversion hits WASM memory limits,
+    // reset the WASM instance and retry at 720p (or 480p) automatically.
+    if (isMemory && !options.abortSignal?.aborted) {
+      const nextRes: "720p" | "480p" | null =
+        !options._memoryRetryRes &&
+        source.height > 720 &&
+        settings.resolution !== "720p" &&
+        settings.resolution !== "480p"
+          ? "720p"
+          : options._memoryRetryRes !== "480p" &&
+            source.height > 480 &&
+            settings.resolution !== "480p"
+          ? "480p"
+          : null;
+
+      if (nextRes) {
+        callbacks.onProgress({
+          stage: "loading-engine",
+          progressPercent: null,
+          speedX: null,
+          etaSeconds: null,
+          statusText: `Retrying at ${nextRes} to fit browser memory limits…`,
+          isMultithreaded: false,
+          elapsedMs: performance.now() - startWall,
+        });
+        const retryResult = await runVideoConversion(
+          source,
+          { ...settings, resolution: nextRes },
+          callbacks,
+          { ...options, _memoryRetryRes: nextRes }
+        );
+        return {
+          ...retryResult,
+          warnings: [
+            `Automatically scaled to ${nextRes} to fit within browser WebAssembly memory limits.`,
+            ...retryResult.warnings,
+          ],
+        };
+      }
+    }
+
     throw {
       code: isMemory ? "INSUFFICIENT_MEMORY" : "CONVERSION_FAILED",
       title: isMemory ? "Browser ran out of memory" : "Conversion failed",
