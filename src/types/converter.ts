@@ -2,7 +2,7 @@ export type VideoFormat = "mp4" | "webm" | "mov" | "avi" | "mkv";
 
 export type ResolutionOption = "original" | "4k" | "1080p" | "720p" | "480p";
 export type FpsOption = "original" | "24" | "30" | "60";
-export type QualityPreset = "high" | "balanced" | "standard" | "custom";
+export type QualityPreset = "original" | "high" | "balanced" | "standard" | "custom";
 export type AspectRatioOption = "original" | "16:9" | "9:16" | "1:1" | "custom";
 
 export type VideoCodecOption =
@@ -61,7 +61,7 @@ export interface ConversionSettings {
   resolution: ResolutionOption;
   fps: FpsOption;
   qualityPreset: QualityPreset;
-  qualityValue: number; // 1-100 (High=85, Balanced=70, Standard=50)
+  qualityValue: number; // 1-100 (Original=100, High=85, Balanced=70, Standard=50)
   aspectRatio: AspectRatioOption;
   customWidth: number | "";
   customHeight: number | "";

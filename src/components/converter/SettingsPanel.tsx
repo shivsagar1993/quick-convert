@@ -64,6 +64,7 @@ export function SettingsPanel({
 
   const handleQualityPreset = (preset: QualityPreset) => {
     const presetMap: Record<Exclude<QualityPreset, "custom">, number> = {
+      original: 100,
       high: 85,
       balanced: 70,
       standard: 50,
@@ -132,6 +133,7 @@ export function SettingsPanel({
               disabled={disabled}
               onChange={(val) => handleQualityPreset(val as QualityPreset)}
             >
+              <option value="original">Original (100)</option>
               <option value="high">High (85)</option>
               <option value="balanced">Balanced (70 — Default)</option>
               <option value="standard">Standard (50)</option>
@@ -191,13 +193,14 @@ export function SettingsPanel({
                   step={1}
                   disabled={disabled}
                   value={settings.qualityValue}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
                     onChange({
                       ...settings,
-                      qualityPreset: "custom",
-                      qualityValue: Number(e.target.value),
-                    })
-                  }
+                      qualityPreset: val === 100 ? "original" : "custom",
+                      qualityValue: val,
+                    });
+                  }}
                   className="w-full accent-[var(--qc-purple)] mt-2 cursor-pointer"
                 />
               </div>

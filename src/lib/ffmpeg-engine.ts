@@ -1,4 +1,4 @@
-import type { FFmpeg } from "@ffmpeg/ffmpeg";
+import type { FFmpeg, FFFSType } from "@ffmpeg/ffmpeg";
 import { fetchFile, toBlobURL } from "@ffmpeg/util";
 import type {
   ConversionError,
@@ -139,7 +139,7 @@ export function buildFFmpegArgs(
     settings.aspectRatio === "original" &&
     settings.videoCodec === "auto" &&
     settings.videoBitrateMode === "auto" &&
-    settings.qualityPreset === "balanced";
+    (settings.qualityPreset === "original" || settings.qualityPreset === "balanced");
 
   const audioUnmodified =
     settings.audioCodec === "auto" &&
@@ -148,7 +148,7 @@ export function buildFFmpegArgs(
     settings.audioChannels === "original" &&
     settings.audioVolumePercent === 100;
 
-  const args: string[] = ["-i", inputName];
+  const args: string[] = ["-threads", "1", "-i", inputName];
 
   // Map video stream
   args.push("-map", "0:v:0");
@@ -251,20 +251,39 @@ export function buildFFmpegArgs(
       // Calibrated CRF per quality value (1-100 -> CRF)
       const q = settings.qualityValue;
       if (vCodec === "libx264" || vCodec === "libx265") {
-        const crf = Math.round(35 - (q / 100) * 19); // High(85)->19, Balanced(70)->22, Standard(50)->25
-        args.push("-crf", String(crf), "-preset", "veryfast");
+        const crf = Math.round(35 - (q / 100) * 19); // Original(100)->16, High(85)->19, Balanced(70)->22, Standard(50)->25
+        args.push("-crf", String(crf), "-preset", "veryfast", "-threads", "1");
+        if (vCodec === "libx265") {
+          args.push("-x265-params", "pools=none:frame-threads=1:lookahead-slices=0");
+        }
       } else if (vCodec === "libvpx-vp9" || vCodec === "libvpx") {
         const crf = Math.round(45 - (q / 100) * 23);
-        args.push("-crf", String(crf), "-b:v", "1M");
+        const targetBitrate = q >= 85 ? "2M" : "1M";
+        args.push("-crf", String(crf), "-b:v", targetBitrate, "-threads", "1");
         if (vCodec === "libvpx-vp9") {
-          args.push("-threads", "1", "-row-mt", "0", "-deadline", "realtime", "-cpu-used", "4");
+          args.push("-row-mt", "0", "-deadline", "realtime", "-cpu-used", "4");
         } else {
           args.push("-deadline", "realtime", "-cpu-used", "4");
         }
+      } else if (vCodec === "libaom-av1") {
+        const crf = Math.round(45 - (q / 100) * 23);
+        args.push("-crf", String(crf), "-b:v", "0", "-threads", "1", "-row-mt", "0", "-cpu-used", "8", "-usage", "realtime");
+      } else if (vCodec === "mpeg4" || vCodec === "mjpeg") {
+        const qv = Math.max(2, Math.round(15 - (q / 100) * 13));
+        args.push("-q:v", String(qv));
       }
     }
 
-    if (vCodec === "libx264") {
+    if (vCodec === "mjpeg") {
+      args.push("-pix_fmt", "yuvj420p");
+    } else if (
+      vCodec === "libx264" ||
+      vCodec === "libx265" ||
+      vCodec === "libvpx" ||
+      vCodec === "libvpx-vp9" ||
+      vCodec === "libaom-av1" ||
+      vCodec === "mpeg4"
+    ) {
       args.push("-pix_fmt", "yuv420p");
     }
   }
@@ -389,8 +408,11 @@ export async function runVideoConversion(
 
   const inputExt = source.container;
   const outputExt = settings.outputFormat;
-  const inputFile = `input_${Date.now()}.${inputExt}`;
-  const outputFile = `output_${Date.now()}.${outputExt}`;
+  const jobStamp = Date.now();
+  const mountDir = `/input_${jobStamp}`;
+  let mountedWorkerFs = false;
+  let inputFile = `input_${jobStamp}.${inputExt}`;
+  const outputFile = `output_${jobStamp}.${outputExt}`;
 
   const baseName = source.name.replace(/\.[^/.]+$/, "");
   const outputFilename = `${baseName}_quickconvert.${outputExt}`;
@@ -462,7 +484,19 @@ export async function runVideoConversion(
   }, 1000);
 
   try {
-    await ffmpeg.writeFile(inputFile, await fetchFile(source.file));
+    if (source.file) {
+      try {
+        await ffmpeg.createDir(mountDir);
+        await ffmpeg.mount("WORKERFS" as FFFSType, { files: [source.file] }, mountDir);
+        inputFile = `${mountDir}/${source.file.name}`;
+        mountedWorkerFs = true;
+      } catch {
+        mountedWorkerFs = false;
+      }
+    }
+    if (!mountedWorkerFs) {
+      await ffmpeg.writeFile(inputFile, await fetchFile(source.file));
+    }
 
     if (options.abortSignal?.aborted) {
       throw new DOMException("Conversion cancelled", "AbortError");
@@ -565,7 +599,10 @@ export async function runVideoConversion(
     }
     console.error("[QuickConvert conversion error]", err);
     const msg = err instanceof Error ? err.message : String(err);
-    const isMemory = /out of memory|oom/i.test(msg);
+    const isMemory = /out of memory|oom|memory access out of bounds/i.test(msg);
+    if (isMemory || /RuntimeError|Aborted/i.test(msg)) {
+      terminateFFmpeg();
+    }
     throw {
       code: isMemory ? "INSUFFICIENT_MEMORY" : "CONVERSION_FAILED",
       title: isMemory ? "Browser ran out of memory" : "Conversion failed",
@@ -573,7 +610,7 @@ export async function runVideoConversion(
         ? `This conversion exceeded available browser memory. (${msg})`
         : `FFmpeg encountered an error: ${msg}`,
       suggestion: isMemory
-        ? "Retry with a lower resolution (e.g. 720p) or single-thread mode."
+        ? "Retry with a lower resolution (e.g. 720p) or switch to MP4 (H.264)."
         : "Try switching to MP4 (H.264) or adjusting your codec settings.",
       canRetry: true,
       canRetryLowerResolution: isMemory,
@@ -583,10 +620,23 @@ export async function runVideoConversion(
     window.clearInterval(staleInterval);
     ffmpeg.off("log", logHandler);
     ffmpeg.off("progress", progressHandler);
-    try {
-      await ffmpeg.deleteFile(inputFile);
-    } catch {
-      // Ignore cleanup errors
+    if (mountedWorkerFs) {
+      try {
+        await ffmpeg.unmount(mountDir);
+      } catch {
+        // Ignore unmount errors
+      }
+      try {
+        await ffmpeg.deleteDir(mountDir);
+      } catch {
+        // Ignore directory cleanup errors
+      }
+    } else {
+      try {
+        await ffmpeg.deleteFile(inputFile);
+      } catch {
+        // Ignore cleanup errors
+      }
     }
     try {
       await ffmpeg.deleteFile(outputFile);
