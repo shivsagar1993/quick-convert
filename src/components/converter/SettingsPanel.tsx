@@ -48,7 +48,13 @@ export function SettingsPanel({
   };
 
   const resolutionOptions: Array<{ value: ResolutionOption; label: string }> = [
-    { value: "original", label: `Original (${source.width} × ${source.height})` },
+    {
+      value: "original",
+      label:
+        source.width > 0 && source.height > 0
+          ? `Original (${source.width} × ${source.height})`
+          : "Original (Auto)",
+    },
     { value: "4k", label: "4K (2160p)" },
     { value: "1080p", label: "Full HD (1080p)" },
     { value: "720p", label: "HD (720p)" },
@@ -83,11 +89,11 @@ export function SettingsPanel({
   return (
     <div className="space-y-4">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="font-heading font-bold text-base text-[var(--qc-text)]">
-          2. Conversion Settings
+        <h3 className="font-medium text-sm text-[var(--qc-text)]">
+          2. Conversion settings
         </h3>
         <span className="text-xs text-[var(--qc-text-muted)]">
-          Basic settings visible • Advanced collapsed
+          Basic settings visible · Advanced collapsed
         </span>
       </div>
 
@@ -111,13 +117,13 @@ export function SettingsPanel({
                     qualityValue: 70,
                   })
                 }
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer touch-manipulation ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors duration-150 cursor-pointer touch-manipulation ${
                   settings.resolution === "720p" && settings.qualityPreset === "balanced"
-                    ? "bg-[var(--qc-purple-soft)] border-[var(--qc-purple)] text-[var(--qc-purple)]"
-                    : "bg-[var(--qc-surface-muted)] border-[var(--qc-border)] text-[var(--qc-text-secondary)] hover:border-[var(--qc-purple)]/50"
+                    ? "bg-[var(--qc-accent-soft)] border-[var(--qc-accent)] text-[var(--qc-accent-text)]"
+                    : "bg-[var(--qc-surface-muted)] border-[var(--qc-border)] text-[var(--qc-text-secondary)] hover:border-[var(--qc-border-strong)]"
                 }`}
               >
-                Mobile Fast (720p)
+                Mobile fast (720p)
               </button>
             )}
             <button
@@ -131,10 +137,10 @@ export function SettingsPanel({
                   qualityValue: 100,
                 })
               }
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer touch-manipulation ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors duration-150 cursor-pointer touch-manipulation ${
                 settings.resolution === "original" && settings.qualityPreset === "original"
-                  ? "bg-[var(--qc-purple-soft)] border-[var(--qc-purple)] text-[var(--qc-purple)]"
-                  : "bg-[var(--qc-surface-muted)] border-[var(--qc-border)] text-[var(--qc-text-secondary)] hover:border-[var(--qc-purple)]/50"
+                  ? "bg-[var(--qc-accent-soft)] border-[var(--qc-accent)] text-[var(--qc-accent-text)]"
+                  : "bg-[var(--qc-surface-muted)] border-[var(--qc-border)] text-[var(--qc-text-secondary)] hover:border-[var(--qc-border-strong)]"
               }`}
             >
               Original (100%)
@@ -223,8 +229,8 @@ export function SettingsPanel({
         <div className="space-y-6 pt-2">
           {/* Advanced Video */}
           <div>
-            <h4 className="font-heading font-bold text-xs uppercase tracking-wider text-[var(--qc-text-muted)] mb-3">
-              Video Options
+            <h4 className="text-xs font-medium text-[var(--qc-text-muted)] mb-3">
+              Video options
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {/* Quality Slider */}
@@ -250,7 +256,7 @@ export function SettingsPanel({
                       qualityValue: val,
                     });
                   }}
-                  className="w-full accent-[var(--qc-purple)] mt-2 cursor-pointer"
+                  className="w-full accent-[var(--qc-accent)] mt-2 cursor-pointer"
                 />
               </div>
 
@@ -390,8 +396,8 @@ export function SettingsPanel({
           {/* Audio Settings — Hidden when source has no audio */}
           {source.hasAudio && (
             <div className="pt-4 border-t border-[var(--qc-border)]">
-              <h4 className="font-heading font-bold text-xs uppercase tracking-wider text-[var(--qc-text-muted)] mb-3">
-                Audio Options
+              <h4 className="text-xs font-medium text-[var(--qc-text-muted)] mb-3">
+                Audio options
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
@@ -489,7 +495,7 @@ export function SettingsPanel({
                     onChange={(e) =>
                       update("audioVolumePercent", Number(e.target.value))
                     }
-                    className="w-full accent-[var(--qc-purple)] cursor-pointer"
+                    className="w-full accent-[var(--qc-accent)] cursor-pointer"
                   />
                 </div>
 
@@ -517,8 +523,8 @@ export function SettingsPanel({
           {/* Subtitles — Hidden if no subtitle tracks exist */}
           {source.subtitleTracks.length > 0 && (
             <div className="pt-4 border-t border-[var(--qc-border)]">
-              <h4 className="font-heading font-bold text-xs uppercase tracking-wider text-[var(--qc-text-muted)] mb-3">
-                Subtitles (No Burn-In)
+              <h4 className="text-xs font-medium text-[var(--qc-text-muted)] mb-3">
+                Subtitles (no burn-in)
               </h4>
               <div className="max-w-sm">
                 <FieldLabel htmlFor="qc-strack" label="Subtitle Track" />

@@ -13,12 +13,12 @@ export default function TermsPage() {
           <div>
             <Link
               href="/"
-              className="text-xs font-semibold text-[var(--qc-purple)] hover:underline"
+              className="text-xs font-medium text-[var(--qc-accent-text)] hover:underline"
             >
               ← Back to QuickConvert
             </Link>
-            <h1 className="mt-3 font-heading font-extrabold text-3xl text-[var(--qc-text)]">
-              Terms of Service
+            <h1 className="mt-3 font-medium text-2xl sm:text-3xl tracking-[-0.02em] text-[var(--qc-text)]">
+              Terms of service
             </h1>
             <p className="mt-1 text-sm text-[var(--qc-text-muted)]">
               Effective Date: November 30, 2026

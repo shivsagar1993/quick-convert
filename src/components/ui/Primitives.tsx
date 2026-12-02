@@ -21,24 +21,24 @@ export function Button({
   ...props
 }: ButtonProps) {
   const base =
-    "inline-flex items-center justify-center gap-2 font-heading font-semibold rounded-xl transition-all duration-150 cursor-pointer touch-manipulation disabled:opacity-50 disabled:cursor-not-allowed select-none";
+    "inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-[background-color,border-color,color,transform] duration-150 ease-[var(--qc-ease)] cursor-pointer touch-manipulation disabled:opacity-50 disabled:cursor-not-allowed select-none active:scale-[0.98]";
 
   const variants: Record<NonNullable<ButtonProps["variant"]>, string> = {
     primary:
-      "bg-[var(--qc-purple)] hover:bg-[var(--qc-purple-hover)] text-white shadow-sm hover:shadow-md active:scale-[0.99]",
+      "bg-[var(--qc-primary-bg)] hover:bg-[var(--qc-primary-hover)] text-[var(--qc-primary-text)] shadow-[var(--qc-shadow-sm)]",
     secondary:
-      "bg-[var(--qc-surface-muted)] hover:bg-[var(--qc-border)] text-[var(--qc-text)] border border-[var(--qc-border)]",
+      "bg-[var(--qc-surface-muted)] hover:bg-[var(--qc-border-strong)] text-[var(--qc-text)] border border-[var(--qc-border)]",
     outline:
       "bg-transparent hover:bg-[var(--qc-surface-muted)] text-[var(--qc-text)] border border-[var(--qc-border-strong)]",
     ghost: "bg-transparent hover:bg-[var(--qc-surface-muted)] text-[var(--qc-text-secondary)]",
     danger:
-      "bg-[var(--qc-error)] hover:opacity-90 text-white shadow-sm",
+      "bg-[var(--qc-error)] hover:opacity-90 text-white",
   };
 
   const sizes: Record<NonNullable<ButtonProps["size"]>, string> = {
-    sm: "text-xs px-3 py-1.5 min-h-[32px]",
-    md: "text-sm px-4 py-2.5 min-h-[40px]",
-    lg: "text-base px-6 py-3 min-h-[48px]",
+    sm: "text-xs px-3 h-8",
+    md: "text-sm px-4 h-10",
+    lg: "text-sm px-5 h-11",
   };
 
   return (
@@ -63,7 +63,7 @@ export function Card({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={`rounded-2xl bg-[var(--qc-surface)] border border-[var(--qc-border)] shadow-[var(--qc-shadow-sm)] ${className}`}
+      className={`rounded-xl bg-[var(--qc-surface)] border border-[var(--qc-border)] shadow-[var(--qc-shadow-sm)] ${className}`}
       {...props}
     >
       {children}
@@ -75,7 +75,7 @@ export function Card({
    Badge Primitive
    ========================================================================== */
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
-  tone?: "neutral" | "purple" | "success" | "warning" | "error" | "info";
+  tone?: "neutral" | "accent" | "success" | "warning" | "error" | "info";
 }
 
 export function Badge({
@@ -87,8 +87,8 @@ export function Badge({
   const tones: Record<NonNullable<BadgeProps["tone"]>, string> = {
     neutral:
       "bg-[var(--qc-surface-muted)] text-[var(--qc-text-secondary)] border border-[var(--qc-border)]",
-    purple:
-      "bg-[var(--qc-purple-soft)] text-[var(--qc-purple)] border border-[var(--qc-purple)]/25",
+    accent:
+      "bg-[var(--qc-accent-soft)] text-[var(--qc-accent-text)] border border-[var(--qc-accent)]/25",
     success:
       "bg-[var(--qc-success-bg)] text-[var(--qc-success)] border border-[var(--qc-success-border)]",
     warning:
@@ -101,7 +101,7 @@ export function Badge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold leading-5 ${tones[tone]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-mono leading-5 tabular-nums ${tones[tone]} ${className}`}
       {...props}
     >
       {children}
@@ -135,10 +135,10 @@ export function Alert({
   };
 
   const icons: Record<AlertProps["tone"], React.ReactNode> = {
-    info: <Info className="w-5 h-5 text-[var(--qc-info)] shrink-0 mt-0.5" aria-hidden="true" />,
-    warning: <AlertTriangle className="w-5 h-5 text-[var(--qc-warning)] shrink-0 mt-0.5" aria-hidden="true" />,
-    error: <AlertCircle className="w-5 h-5 text-[var(--qc-error)] shrink-0 mt-0.5" aria-hidden="true" />,
-    success: <CheckCircle2 className="w-5 h-5 text-[var(--qc-success)] shrink-0 mt-0.5" aria-hidden="true" />,
+    info: <Info className="w-4 h-4 text-[var(--qc-info)] shrink-0 mt-0.5" strokeWidth={1.5} aria-hidden="true" />,
+    warning: <AlertTriangle className="w-4 h-4 text-[var(--qc-warning)] shrink-0 mt-0.5" strokeWidth={1.5} aria-hidden="true" />,
+    error: <AlertCircle className="w-4 h-4 text-[var(--qc-error)] shrink-0 mt-0.5" strokeWidth={1.5} aria-hidden="true" />,
+    success: <CheckCircle2 className="w-4 h-4 text-[var(--qc-success)] shrink-0 mt-0.5" strokeWidth={1.5} aria-hidden="true" />,
   };
 
   return (
@@ -148,7 +148,7 @@ export function Alert({
     >
       {icons[tone]}
       <div className="flex-1 min-w-0">
-        <p className="font-heading font-semibold text-sm">{title}</p>
+        <p className="font-medium text-sm">{title}</p>
         {description && (
           <p className="text-sm text-[var(--qc-text-secondary)] mt-1 leading-relaxed">
             {description}
@@ -171,7 +171,7 @@ export function ProgressBar({
   label: string;
 }) {
   const isIndeterminate = value === null || Number.isNaN(value);
-  const clamped = isIndeterminate ? undefined : Math.min(100, Math.max(0, Math.round(value)));
+  const clamped = isIndeterminate ? 0 : Math.min(100, Math.max(0, Math.round(value)));
 
   return (
     <div
@@ -179,18 +179,18 @@ export function ProgressBar({
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={clamped}
-      className="w-full h-3 rounded-full bg-[var(--qc-surface-muted)] border border-[var(--qc-border)] overflow-hidden"
+      aria-valuenow={isIndeterminate ? undefined : clamped}
+      className="w-full h-2 rounded-full bg-[var(--qc-surface-muted)] border border-[var(--qc-border)] overflow-hidden"
     >
       {isIndeterminate ? (
         <div
-          className="h-full w-1/3 rounded-full qc-gradient-bg animate-pulse"
-          style={{ marginLeft: "33%" }}
+          className="h-full w-1/3 rounded-full bg-[var(--qc-accent)]/60"
+          style={{ transform: "translateX(100%)" }}
         />
       ) : (
         <div
-          className="h-full rounded-full qc-gradient-bg transition-[width] duration-300 ease-out"
-          style={{ width: `${clamped}%` }}
+          className="h-full w-full rounded-full bg-[var(--qc-accent)] origin-left transition-transform duration-300 ease-[var(--qc-ease)]"
+          style={{ transform: `scaleX(${clamped / 100})` }}
         />
       )}
     </div>
@@ -227,11 +227,11 @@ export function Collapsible({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
-        className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--qc-surface-muted)]/60 transition-colors cursor-pointer"
+        className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--qc-surface-muted)]/60 transition-colors duration-150 cursor-pointer"
       >
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-heading font-semibold text-sm text-[var(--qc-text)]">
+            <span className="font-medium text-sm text-[var(--qc-text)]">
               {title}
             </span>
             {badge}
@@ -241,14 +241,15 @@ export function Collapsible({
           )}
         </div>
         <ChevronDown
-          className={`w-4 h-4 text-[var(--qc-text-muted)] shrink-0 transition-transform duration-200 ${
+          className={`w-4 h-4 text-[var(--qc-text-muted)] shrink-0 transition-transform duration-200 ease-[var(--qc-ease)] ${
             open ? "rotate-180" : ""
           }`}
+          strokeWidth={1.5}
           aria-hidden="true"
         />
       </button>
       {open && (
-        <div id={panelId} className="px-4 pb-4 pt-2 border-t border-[var(--qc-border)]">
+        <div id={panelId} className="px-4 pb-4 pt-3 border-t border-[var(--qc-border)]">
           {children}
         </div>
       )}
@@ -272,11 +273,11 @@ export function FieldLabel({
     <div className="flex items-baseline justify-between gap-2 mb-1.5">
       <label
         htmlFor={htmlFor}
-        className="text-xs font-semibold text-[var(--qc-text-secondary)] uppercase tracking-wide"
+        className="text-xs font-medium text-[var(--qc-text-secondary)]"
       >
         {label}
       </label>
-      {hint && <span className="text-[11px] text-[var(--qc-text-muted)]">{hint}</span>}
+      {hint && <span className="text-xs font-mono tabular-nums text-[var(--qc-text-muted)]">{hint}</span>}
     </div>
   );
 }
@@ -302,7 +303,7 @@ export function SelectControl({
       value={value}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
-      className={`w-full rounded-xl border border-[var(--qc-border)] bg-[var(--qc-surface)] px-3 py-2 min-h-[44px] sm:min-h-[40px] text-base sm:text-sm text-[var(--qc-text)] shadow-xs focus:border-[var(--qc-purple)] disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+      className={`w-full rounded-lg border border-[var(--qc-border-strong)] bg-[var(--qc-surface)] px-3 h-10 text-sm text-[var(--qc-text)] focus:border-[var(--qc-accent)] disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
     >
       {children}
     </select>

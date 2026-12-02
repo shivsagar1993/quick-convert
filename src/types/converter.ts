@@ -15,7 +15,7 @@ export type VideoCodecOption =
   | "mpeg4"
   | "mjpeg";
 
-export type AudioCodecOption = "auto" | "aac" | "opus" | "mp3";
+export type AudioCodecOption = "auto" | "aac" | "vorbis" | "opus" | "mp3";
 export type AudioBitrateOption = "auto" | "64" | "96" | "128" | "192" | "256" | "320" | "custom";
 export type AudioSampleRateOption = "original" | "44100" | "48000" | "96000";
 export type AudioChannelsOption = "original" | "1" | "2" | "6" | "8";

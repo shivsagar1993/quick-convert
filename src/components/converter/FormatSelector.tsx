@@ -20,8 +20,8 @@ export function FormatSelector({
   return (
     <div>
       <div className="flex items-baseline justify-between gap-2 mb-3">
-        <h3 className="font-heading font-bold text-base text-[var(--qc-text)]">
-          1. Choose Output Format
+        <h3 className="font-medium text-sm text-[var(--qc-text)]">
+          1. Choose output format
         </h3>
         <span className="text-xs text-[var(--qc-text-muted)]">
           Same-format conversion is disabled
@@ -45,32 +45,32 @@ export function FormatSelector({
               aria-checked={isSelected}
               disabled={isOriginal || disabled}
               onClick={() => onSelectFormat(fmt.id)}
-              className={`relative text-left rounded-xl p-3.5 min-h-[44px] border transition-all duration-150 cursor-pointer touch-manipulation active:scale-[0.98] disabled:cursor-not-allowed ${
+              className={`relative text-left rounded-lg p-3.5 min-h-11 border transition-[background-color,border-color,transform] duration-150 ease-[var(--qc-ease)] cursor-pointer touch-manipulation active:scale-[0.98] disabled:cursor-not-allowed ${
                 isOriginal
                   ? "bg-[var(--qc-surface-muted)]/70 border-[var(--qc-border)] opacity-60"
                   : isSelected
-                  ? "bg-[var(--qc-purple-soft)] border-[var(--qc-purple)] shadow-sm ring-1 ring-[var(--qc-purple)]"
-                  : "bg-[var(--qc-surface)] border-[var(--qc-border)] hover:border-[var(--qc-purple)]/50"
+                  ? "bg-[var(--qc-accent-soft)] border-[var(--qc-accent)] ring-1 ring-[var(--qc-accent)]"
+                  : "bg-[var(--qc-surface)] border-[var(--qc-border)] hover:border-[var(--qc-border-strong)]"
               }`}
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="font-heading font-bold text-base text-[var(--qc-text)]">
+                <span className="font-mono font-medium text-sm text-[var(--qc-text)]">
                   {fmt.label}
                 </span>
                 {isSelected && (
-                  <span className="w-5 h-5 rounded-full bg-[var(--qc-purple)] text-white flex items-center justify-center">
-                    <Check className="w-3 h-3" aria-hidden="true" />
+                  <span className="w-4 h-4 rounded-full bg-[var(--qc-accent)] text-white flex items-center justify-center">
+                    <Check className="w-3 h-3" strokeWidth={2} aria-hidden="true" />
                   </span>
                 )}
               </div>
 
-              <p className="mt-1 text-[11px] text-[var(--qc-text-secondary)] leading-snug line-clamp-2">
+              <p className="mt-1 text-xs text-[var(--qc-text-secondary)] leading-snug line-clamp-2">
                 {fmt.description}
               </p>
 
               {isOriginal && (
                 <div className="mt-2">
-                  <Badge tone="neutral">Original Format</Badge>
+                  <Badge tone="neutral">Original</Badge>
                 </div>
               )}
             </button>

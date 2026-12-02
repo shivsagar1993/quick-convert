@@ -49,76 +49,84 @@ export async function probeAndValidateVideo(file: File): Promise<VideoProbeResul
     };
   }
 
-  // 3. Probe metadata via HTMLVideoElement
+  // 3. Probe metadata via HTMLVideoElement (best-effort for containers the browser cannot natively decode, like AVI/MKV/HEVC)
   const objectUrl = URL.createObjectURL(file);
   try {
-    const probed = await readVideoElementMetadata(objectUrl);
+    let durationSeconds = 0;
+    let width = 0;
+    let height = 0;
+    let thumbnailUrl: string | null = null;
+    let hasAudio = true;
+    let audioTracks: SourceVideoMetadata["audioTracks"] = [
+      {
+        index: 0,
+        label: "Track 1 (Default)",
+      },
+    ];
 
-    if (!Number.isFinite(probed.duration) || probed.duration <= 0) {
-      return {
-        ok: false,
-        title: "Unreadable video duration",
-        message:
-          "We could not read a valid duration from this file. Unreadable durations fail validation rather than being guessed.",
-      };
+    try {
+      const probed = await readVideoElementMetadata(objectUrl);
+
+      if (Number.isFinite(probed.duration) && probed.duration > 0) {
+        if (probed.duration > MAX_DURATION_SECONDS) {
+          return {
+            ok: false,
+            title: "Video exceeds 60-minute limit",
+            message: `This video is ${Math.round(probed.duration / 60)} minutes long. The maximum supported duration is 60 minutes.`,
+          };
+        }
+        durationSeconds = probed.duration;
+      }
+
+      if (probed.width > 0 && probed.height > 0) {
+        if (probed.width > MAX_WIDTH || probed.height > MAX_HEIGHT) {
+          return {
+            ok: false,
+            title: "Resolution exceeds 4K (3840 × 2160) limit",
+            message: `Decoded dimensions are ${probed.width} × ${probed.height}. Maximum supported input resolution is 3840 × 2160.`,
+          };
+        }
+        width = probed.width;
+        height = probed.height;
+      }
+
+      if (durationSeconds > 0 && width > 0 && height > 0) {
+        thumbnailUrl = await extractThumbnailAtMidpoint(probed.video, durationSeconds).catch(
+          () => null
+        );
+      }
+
+      const audioTracksRaw = (probed.video as HTMLVideoElement & {
+        audioTracks?: { length: number; [index: number]: { language?: string; label?: string } };
+      }).audioTracks;
+
+      if (audioTracksRaw && audioTracksRaw.length > 0) {
+        audioTracks = Array.from({ length: audioTracksRaw.length }, (_, idx) => ({
+          index: idx,
+          language: audioTracksRaw[idx]?.language || undefined,
+          label:
+            audioTracksRaw[idx]?.label ||
+            (audioTracksRaw[idx]?.language
+              ? `Track ${idx + 1} (${audioTracksRaw[idx].language})`
+              : `Track ${idx + 1}`),
+        }));
+      }
+
+      if (
+        typeof (probed.video as HTMLVideoElement & { mozHasAudio?: boolean }).mozHasAudio ===
+        "boolean"
+      ) {
+        hasAudio = Boolean(
+          (probed.video as HTMLVideoElement & { mozHasAudio?: boolean }).mozHasAudio
+        );
+      }
+
+      probed.video.removeAttribute("src");
+      probed.video.load();
+    } catch {
+      // Browser cannot natively decode this container/codec (e.g. AVI, MKV, or HEVC).
+      // Allow FFmpeg.wasm to handle it directly during conversion.
     }
-
-    if (probed.duration > MAX_DURATION_SECONDS) {
-      return {
-        ok: false,
-        title: "Video exceeds 60-minute limit",
-        message: `This video is ${Math.round(probed.duration / 60)} minutes long. The maximum supported duration is 60 minutes.`,
-      };
-    }
-
-    if (probed.width <= 0 || probed.height <= 0) {
-      return {
-        ok: false,
-        title: "Unreadable video dimensions",
-        message:
-          "Could not decode video dimensions. The file may use a codec your browser cannot preview or may be corrupted.",
-      };
-    }
-
-    if (probed.width > MAX_WIDTH || probed.height > MAX_HEIGHT) {
-      return {
-        ok: false,
-        title: "Resolution exceeds 4K (3840 × 2160) limit",
-        message: `Decoded dimensions are ${probed.width} × ${probed.height}. Maximum supported input resolution is 3840 × 2160.`,
-      };
-    }
-
-    const thumbnailUrl = await extractThumbnailAtMidpoint(probed.video, probed.duration).catch(
-      () => null
-    );
-
-    // Best-effort audio track detection
-    const audioTracksRaw = (probed.video as HTMLVideoElement & {
-      audioTracks?: { length: number; [index: number]: { language?: string; label?: string } };
-    }).audioTracks;
-
-    const audioTracks =
-      audioTracksRaw && audioTracksRaw.length > 0
-        ? Array.from({ length: audioTracksRaw.length }, (_, idx) => ({
-            index: idx,
-            language: audioTracksRaw[idx]?.language || undefined,
-            label:
-              audioTracksRaw[idx]?.label ||
-              (audioTracksRaw[idx]?.language
-                ? `Track ${idx + 1} (${audioTracksRaw[idx].language})`
-                : `Track ${idx + 1}`),
-          }))
-        : [
-            {
-              index: 0,
-              label: "Track 1 (Default)",
-            },
-          ];
-
-    const hasAudio =
-      typeof (probed.video as HTMLVideoElement & { mozHasAudio?: boolean }).mozHasAudio === "boolean"
-        ? Boolean((probed.video as HTMLVideoElement & { mozHasAudio?: boolean }).mozHasAudio)
-        : true; // Assume audio present unless browser explicitly reports none; FFmpeg will handle actual streams
 
     const metadata: SourceVideoMetadata = {
       file,
@@ -126,9 +134,9 @@ export async function probeAndValidateVideo(file: File): Promise<VideoProbeResul
       sizeBytes: file.size,
       container,
       mimeType: file.type || FORMAT_MAP[container].mimeType,
-      durationSeconds: probed.duration,
-      width: probed.width,
-      height: probed.height,
+      durationSeconds,
+      width,
+      height,
       fps: null, // Not reliably exposed by HTMLVideoElement; never guessed
       videoCodec: null,
       audioCodec: null,
@@ -139,13 +147,6 @@ export async function probeAndValidateVideo(file: File): Promise<VideoProbeResul
     };
 
     return { ok: true, metadata };
-  } catch {
-    return {
-      ok: false,
-      title: "Unable to read video file",
-      message:
-        "Your browser could not decode metadata from this file. It may be corrupted or use an unsupported container/codec.",
-    };
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
@@ -166,7 +167,7 @@ function readVideoElementMetadata(url: string): Promise<{
     const timeout = window.setTimeout(() => {
       cleanup();
       reject(new Error("Metadata probe timed out"));
-    }, 12000);
+    }, 5000);
 
     const onLoaded = () => {
       cleanup();
@@ -200,11 +201,11 @@ export function extractThumbnailAtMidpoint(
   durationSeconds: number
 ): Promise<string | null> {
   return new Promise((resolve) => {
-    const targetTime = Math.max(0.1, Math.min(durationSeconds * 0.5, durationSeconds - 0.1));
+    const targetTime = Math.max(0.1, Math.min(1, durationSeconds * 0.1));
     const timeout = window.setTimeout(() => {
       cleanup();
       resolve(null);
-    }, 5000);
+    }, 2500);
 
     const onSeeked = () => {
       try {

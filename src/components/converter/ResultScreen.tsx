@@ -57,8 +57,8 @@ export function ResultScreen({
             <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="font-heading font-bold text-lg text-[var(--qc-text)]">
-              Conversion Complete
+            <h2 className="font-medium text-base text-[var(--qc-text)]">
+              Conversion complete
             </h2>
             <p className="text-sm text-[var(--qc-text-secondary)]">
               Your video is ready. Preview locally or download directly to your device.
@@ -158,40 +158,40 @@ export function ResultScreen({
 
             {/* File Information */}
             <div className="pt-4 border-t border-[var(--qc-border)]">
-              <h3 className="font-heading font-bold text-xs uppercase tracking-wider text-[var(--qc-text-muted)] mb-3">
-                File Information
+              <h3 className="text-xs font-medium text-[var(--qc-text-muted)] mb-3">
+                File information
               </h3>
               <dl className="space-y-2 text-sm">
                 <div className="flex items-baseline justify-between gap-3">
                   <dt className="text-[var(--qc-text-secondary)] shrink-0">Filename</dt>
-                  <dd className="font-semibold text-[var(--qc-text)] truncate text-right">
+                  <dd className="font-mono text-xs font-medium text-[var(--qc-text)] truncate text-right">
                     {result.outputFilename}
                   </dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-3">
-                  <dt className="text-[var(--qc-text-secondary)]">Output Format</dt>
-                  <dd className="font-semibold text-[var(--qc-text)] uppercase">
+                  <dt className="text-[var(--qc-text-secondary)]">Output format</dt>
+                  <dd className="font-mono text-xs font-medium text-[var(--qc-text)] uppercase">
                     {result.outputFormat}
                   </dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-3">
                   <dt className="text-[var(--qc-text-secondary)]">Resolution</dt>
-                  <dd className="font-semibold text-[var(--qc-text)]">
+                  <dd className="font-mono tabular-nums text-xs font-medium text-[var(--qc-text)]">
                     {result.width} × {result.height}
-                    {result.fps ? ` • ${result.fps} FPS` : ""}
+                    {result.fps ? ` · ${result.fps} FPS` : ""}
                   </dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-3">
-                  <dt className="text-[var(--qc-text-secondary)]">Original Size</dt>
-                  <dd className="font-semibold text-[var(--qc-text)]">
+                  <dt className="text-[var(--qc-text-secondary)]">Original size</dt>
+                  <dd className="font-mono tabular-nums text-xs font-medium text-[var(--qc-text)]">
                     {formatBytes(result.originalSizeBytes)}
                   </dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-3">
-                  <dt className="text-[var(--qc-text-secondary)]">Output Size</dt>
-                  <dd className="font-semibold text-[var(--qc-text)]">
+                  <dt className="text-[var(--qc-text-secondary)]">Output size</dt>
+                  <dd className="font-mono tabular-nums text-xs font-medium text-[var(--qc-text)]">
                     {formatBytes(result.outputSizeBytes)}{" "}
-                    <span className="text-xs font-normal text-[var(--qc-text-muted)]">
+                    <span className="font-normal text-[var(--qc-text-muted)]">
                       ({sizeDiffPercent > 0 ? `+${sizeDiffPercent}%` : `${sizeDiffPercent}%`})
                     </span>
                   </dd>

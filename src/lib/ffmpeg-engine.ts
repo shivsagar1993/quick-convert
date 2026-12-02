@@ -19,6 +19,8 @@ const LOCAL_CORE_BASE = "/ffmpeg";
 
 let ffmpegInstance: FFmpeg | null = null;
 let loadedMultithreaded = false;
+let cachedCoreURL: string | null = null;
+let cachedWasmURL: string | null = null;
 
 declare global {
   interface Window {
@@ -92,9 +94,15 @@ export async function ensureFFmpegLoaded(
     "Loading self-hosted FFmpeg.wasm engine (cached after first use)…",
     false
   );
+  if (!cachedCoreURL) {
+    cachedCoreURL = await toBlobURL(`${LOCAL_CORE_BASE}/ffmpeg-core.js`, "text/javascript");
+  }
+  if (!cachedWasmURL) {
+    cachedWasmURL = await toBlobURL(`${LOCAL_CORE_BASE}/ffmpeg-core.wasm`, "application/wasm");
+  }
   await ffmpeg.load({
-    coreURL: await toBlobURL(`${LOCAL_CORE_BASE}/ffmpeg-core.js`, "text/javascript"),
-    wasmURL: await toBlobURL(`${LOCAL_CORE_BASE}/ffmpeg-core.wasm`, "application/wasm"),
+    coreURL: cachedCoreURL,
+    wasmURL: cachedWasmURL,
   });
   ffmpegInstance = ffmpeg;
   loadedMultithreaded = false;
@@ -186,12 +194,12 @@ export function buildFFmpegArgs(
   const targetH = getResolutionTargetHeight(settings.resolution);
 
   if (settings.aspectRatio !== "original") {
-    let outW = source.width;
-    let outH = targetH ?? source.height;
+    let outW = source.width || 1280;
+    let outH = targetH ?? (source.height || 720);
 
     if (settings.aspectRatio === "custom") {
-      outW = Number(settings.customWidth) || source.width;
-      outH = Number(settings.customHeight) || source.height;
+      outW = Number(settings.customWidth) || outW;
+      outH = Number(settings.customHeight) || outH;
     } else if (settings.aspectRatio === "16:9") {
       outW = Math.round((outH * 16) / 9);
     } else if (settings.aspectRatio === "9:16") {
@@ -207,7 +215,7 @@ export function buildFFmpegArgs(
     vfFilters.push(
       `scale=${outW}:${outH}:force_original_aspect_ratio=decrease,pad=${outW}:${outH}:(ow-iw)/2:(oh-ih)/2:black`
     );
-  } else if (targetH !== null && targetH < source.height) {
+  } else if (targetH !== null && (source.height === 0 || targetH < source.height)) {
     vfFilters.push(`scale=-2:${targetH}`);
   }
 
@@ -251,7 +259,7 @@ export function buildFFmpegArgs(
     } else {
       // Calibrated CRF per quality value (1-100 -> CRF)
       const q = settings.qualityValue;
-      const isHighRes = source.height > 1080;
+      const isHighRes = source.height >= 1080 || source.height === 0;
       const mobile = isMobileDevice();
       if (vCodec === "libx264" || vCodec === "libx265") {
         const crf = Math.round(35 - (q / 100) * 19); // Original(100)->16, High(85)->19, Balanced(70)->22, Standard(50)->25
@@ -264,9 +272,12 @@ export function buildFFmpegArgs(
           "1"
         );
         if (vCodec === "libx264") {
-          args.push("-rc-lookahead", mobile ? "4" : isHighRes ? "8" : "16");
+          args.push("-rc-lookahead", mobile || isHighRes ? "4" : "10", "-refs", "2");
         } else {
-          args.push("-x265-params", "pools=none:frame-threads=1:lookahead-slices=0:rc-lookahead=5");
+          args.push(
+            "-x265-params",
+            "pools=none:frame-threads=1:lookahead-slices=0:rc-lookahead=2:bframes=0:ref=1"
+          );
         }
       } else if (vCodec === "libvpx-vp9" || vCodec === "libvpx") {
         const crf = Math.round(45 - (q / 100) * 23);
@@ -275,7 +286,9 @@ export function buildFFmpegArgs(
             ? "10"
             : "8"
           : isHighRes
-          ? "8"
+          ? vCodec === "libvpx"
+            ? "10"
+            : "8"
           : "6";
         if (vCodec === "libvpx-vp9") {
           args.push(
@@ -350,6 +363,7 @@ export function buildFFmpegArgs(
   if (source.hasAudio) {
     const audioCodecToFFmpeg: Record<string, string> = {
       aac: "aac",
+      vorbis: "libvorbis",
       opus: "libopus",
       mp3: "libmp3lame",
     };
@@ -499,7 +513,7 @@ export async function runVideoConversion(
       const oldest = progressSamples[0];
       const dtSec = (now - oldest.t) / 1000;
       const dRatio = clampedRatio - oldest.ratio;
-      if (dtSec >= 0.5 && dRatio > 0) {
+      if (source.durationSeconds > 0 && dtSec >= 0.5 && dRatio > 0) {
         const mediaProcessedSec = dRatio * source.durationSeconds;
         speedX = Number((mediaProcessedSec / dtSec).toFixed(1));
         const remainingRatio = Math.max(0, 1 - clampedRatio);
@@ -555,7 +569,10 @@ export async function runVideoConversion(
         mountedWorkerFs = false;
       }
     }
-    if (!mountedWorkerFs) {
+    if (!mountedWorkerFs && source.file) {
+      const buf = new Uint8Array(await source.file.arrayBuffer());
+      await ffmpeg.writeFile(inputFile, buf);
+    } else if (!mountedWorkerFs) {
       await ffmpeg.writeFile(inputFile, await fetchFile(source.file));
     }
 
@@ -593,7 +610,7 @@ export async function runVideoConversion(
 
     const data = await ffmpeg.readFile(outputFile);
     const bytes = data instanceof Uint8Array ? data : new TextEncoder().encode(String(data));
-    const outputBlob = new Blob([new Uint8Array(bytes)], {
+    const outputBlob = new Blob([bytes as BlobPart], {
       type: FORMAT_MAP[outputExt].mimeType,
     });
     const outputUrl = URL.createObjectURL(outputBlob);
@@ -663,22 +680,44 @@ export async function runVideoConversion(
       terminateFFmpeg();
     }
 
-    // Automatic memory-safe fallback: if high-res conversion hits WASM memory limits,
-    // reset the WASM instance and retry at 720p (or 480p) automatically.
+    // Automatic memory-safe fallback: if conversion hits WASM memory limits,
+    // reset the WASM instance and retry at 720p, then 480p (and safe codec if needed).
     if (isMemory && !options.abortSignal?.aborted) {
-      const nextRes: "720p" | "480p" | null =
+      const canTry720 =
         !options._memoryRetryRes &&
-        source.height > 720 &&
+        (source.height === 0 || source.height > 720) &&
         settings.resolution !== "720p" &&
-        settings.resolution !== "480p"
-          ? "720p"
-          : options._memoryRetryRes !== "480p" &&
-            source.height > 480 &&
-            settings.resolution !== "480p"
-          ? "480p"
-          : null;
+        settings.resolution !== "480p";
+
+      const canTry480 =
+        options._memoryRetryRes !== "480p" &&
+        (source.height === 0 || source.height > 480) &&
+        settings.resolution !== "480p";
+
+      const nextRes: "720p" | "480p" | null = canTry720
+        ? "720p"
+        : canTry480
+        ? "480p"
+        : null;
 
       if (nextRes) {
+        const safeVideoCodec =
+          nextRes === "480p" &&
+          (settings.videoCodec === "vp9" ||
+            settings.videoCodec === "av1" ||
+            settings.videoCodec === "h265")
+            ? settings.outputFormat === "webm"
+              ? "vp8"
+              : "h264"
+            : settings.videoCodec;
+
+        const safeAudioCodec =
+          settings.audioCodec === "opus"
+            ? settings.outputFormat === "webm" || settings.outputFormat === "mkv"
+              ? "vorbis"
+              : "aac"
+            : settings.audioCodec;
+
         callbacks.onProgress({
           stage: "loading-engine",
           progressPercent: null,
@@ -690,7 +729,7 @@ export async function runVideoConversion(
         });
         const retryResult = await runVideoConversion(
           source,
-          { ...settings, resolution: nextRes },
+          { ...settings, resolution: nextRes, videoCodec: safeVideoCodec, audioCodec: safeAudioCodec },
           callbacks,
           { ...options, _memoryRetryRes: nextRes }
         );

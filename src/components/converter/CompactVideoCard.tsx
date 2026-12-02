@@ -35,30 +35,37 @@ export function CompactVideoCard({
         {/* Core Info */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="font-heading font-bold text-base text-[var(--qc-text)] truncate max-w-full">
+            <h3 className="font-medium text-sm text-[var(--qc-text)] truncate max-w-full">
               {source.name}
             </h3>
             <Badge tone="success">
-              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
               Ready
             </Badge>
           </div>
 
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--qc-text-secondary)]">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--qc-text-secondary)] font-mono tabular-nums">
             <span>
-              Format: <strong className="uppercase">{source.container}</strong>
+              Format <strong className="font-medium text-[var(--qc-text)] uppercase">{source.container}</strong>
             </span>
             <span>
-              Size: <strong>{formatBytes(source.sizeBytes)}</strong>
+              Size <strong className="font-medium text-[var(--qc-text)]">{formatBytes(source.sizeBytes)}</strong>
             </span>
             <span>
-              Resolution:{" "}
-              <strong>
-                {source.width} × {source.height}
+              Resolution{" "}
+              <strong className="font-medium text-[var(--qc-text)]">
+                {source.width > 0 && source.height > 0
+                  ? `${source.width} × ${source.height}`
+                  : "Auto"}
               </strong>
             </span>
             <span>
-              Duration: <strong>{formatDuration(source.durationSeconds)}</strong>
+              Duration{" "}
+              <strong className="font-medium text-[var(--qc-text)]">
+                {source.durationSeconds > 0
+                  ? formatDuration(source.durationSeconds)
+                  : "Auto"}
+              </strong>
             </span>
           </div>
         </div>

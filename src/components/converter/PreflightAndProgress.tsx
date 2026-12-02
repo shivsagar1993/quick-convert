@@ -98,7 +98,7 @@ export function PreflightAndProgress({
       {!isBusy ? (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
           <p className="text-xs text-[var(--qc-text-muted)]">
-            Self-hosted FFmpeg.wasm loads lazily on your first conversion. No files leave your device.
+            Everything runs on your device—no files are ever uploaded.
           </p>
           <Button
             size="lg"
@@ -111,14 +111,14 @@ export function PreflightAndProgress({
           </Button>
         </div>
       ) : (
-        <Card className="p-5 border-[var(--qc-purple)]/40">
+        <Card className="p-5 border-[var(--qc-accent)]/40">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="font-heading font-bold text-sm text-[var(--qc-text)]">
+              <span className="font-medium text-sm text-[var(--qc-text)]">
                 {progress.statusText}
               </span>
               {progress.stage === "converting" && (
-                <Badge tone="purple">
+                <Badge tone="accent">
                   {progress.speedX !== null
                     ? `${progress.speedX.toFixed(1)}× speed`
                     : "Calculating…"}
@@ -133,7 +133,7 @@ export function PreflightAndProgress({
 
             <div className="flex items-center gap-3">
               {progress.progressPercent !== null && (
-                <span className="font-heading font-bold text-sm text-[var(--qc-purple)]">
+                <span className="font-mono tabular-nums font-medium text-sm text-[var(--qc-accent-text)]">
                   {progress.progressPercent}%
                 </span>
               )}

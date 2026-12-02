@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { Film, ShieldCheck, UploadCloud } from "lucide-react";
-import { Alert, Badge, Button, Card } from "@/components/ui/Primitives";
+import { Alert, Button, Card } from "@/components/ui/Primitives";
 
 interface UploadDropzoneProps {
   onFileSelected: (file: File) => void;
@@ -27,11 +27,18 @@ export function UploadDropzone({
   return (
     <div className="space-y-4">
       <Card
-        className={`relative p-6 sm:p-10 text-center transition-all duration-150 border-2 border-dashed ${
+        className={`relative p-6 sm:p-10 text-center transition-[background-color,border-color] duration-150 ease-[var(--qc-ease)] border border-dashed ${
+          isProbing ? "cursor-wait" : "cursor-pointer"
+        } ${
           isDragging
-            ? "border-[var(--qc-purple)] bg-[var(--qc-purple-soft)] scale-[1.005]"
-            : "border-[var(--qc-border-strong)] hover:border-[var(--qc-purple)]/60"
+            ? "border-[var(--qc-accent)] bg-[var(--qc-accent-soft)]"
+            : "border-[var(--qc-border-strong)] hover:border-[var(--qc-text-muted)]"
         }`}
+        onClick={() => {
+          if (!isProbing) {
+            inputRef.current?.click();
+          }
+        }}
         onDragOver={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -40,7 +47,9 @@ export function UploadDropzone({
         onDragLeave={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          setIsDragging(false);
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+            setIsDragging(false);
+          }
         }}
         onDrop={(e) => {
           e.preventDefault();
@@ -54,7 +63,7 @@ export function UploadDropzone({
         <input
           ref={inputRef}
           type="file"
-          accept=".mp4,.webm,.mov,.avi,.mkv,video/mp4,video/webm,video/quicktime,video/x-msvideo,video/x-matroska"
+          accept="video/*,.mp4,.m4v,.webm,.mov,.avi,.mkv"
           className="sr-only"
           aria-label="Select a video file to convert"
           onChange={(e) => {
@@ -63,25 +72,25 @@ export function UploadDropzone({
           }}
         />
 
-        <div className="mx-auto w-14 h-14 rounded-2xl qc-gradient-bg flex items-center justify-center text-white shadow-md mb-4">
+        <div className="mx-auto w-12 h-12 rounded-xl bg-[var(--qc-surface-muted)] border border-[var(--qc-border)] flex items-center justify-center text-[var(--qc-text-secondary)] mb-4">
           {isProbing ? (
-            <Film className="w-7 h-7 animate-pulse" aria-hidden="true" />
+            <Film className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
           ) : (
-            <UploadCloud className="w-7 h-7" aria-hidden="true" />
+            <UploadCloud className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
           )}
         </div>
 
-        <h2 className="font-heading font-bold text-xl text-[var(--qc-text)]">
+        <h2 className="font-medium text-lg text-[var(--qc-text)]">
           {isProbing ? "Inspecting video file…" : "Drop your video here"}
         </h2>
         <p className="mt-1.5 text-sm text-[var(--qc-text-secondary)] max-w-md mx-auto">
           {isProbing ? (
-            "Reading container metadata, dimensions, and duration locally in your browser."
+            "Checking your video file in your browser."
           ) : (
             <>
-              <span className="sm:hidden">Tap below to choose a video from your device.</span>
+              <span className="sm:hidden">Tap below to choose a video from your device</span>
               <span className="hidden sm:inline">
-                Drag and drop a single video file, or browse from your device.
+                Drag and drop a single video file, or browse from your device
               </span>
             </>
           )}
@@ -91,24 +100,25 @@ export function UploadDropzone({
           <Button
             size="lg"
             disabled={isProbing}
-            onClick={() => inputRef.current?.click()}
+            onClick={(e) => {
+              e.stopPropagation();
+              inputRef.current?.click();
+            }}
             className="w-full sm:w-auto"
           >
-            {isProbing ? "Validating…" : "Browse Video File"}
+            {isProbing ? "Validating…" : "Browse video file"}
           </Button>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-          <Badge tone="neutral">MP4 • WebM • MOV • AVI • MKV</Badge>
-          <Badge tone="neutral">Max 500 MB</Badge>
-          <Badge tone="neutral">Max 60 min</Badge>
-          <Badge tone="neutral">Up to 4K (3840 × 2160)</Badge>
+        <div className="mt-6 pt-5 border-t border-[var(--qc-border)] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[var(--qc-text-muted)]">
+          <span className="font-mono tabular-nums">
+            MP4 · WebM · MOV · AVI · MKV · 500 MB max · 60 min · 4K
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="w-4 h-4 text-[var(--qc-success)]" strokeWidth={1.5} aria-hidden="true" />
+            Processed locally in your browser
+          </span>
         </div>
-
-        <p className="mt-4 inline-flex items-center gap-1.5 text-xs text-[var(--qc-text-muted)]">
-          <ShieldCheck className="w-4 h-4 text-[var(--qc-success)]" aria-hidden="true" />
-          100% browser-based — your video is never uploaded to any server.
-        </p>
       </Card>
 
       {error && (

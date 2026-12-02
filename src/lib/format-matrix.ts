@@ -45,8 +45,8 @@ export const FORMAT_LIST: FormatDefinition[] = [
     description: "Open web-optimized container for modern browsers",
     videoCodecs: ["auto", "vp8", "vp9", "av1"],
     defaultVideoCodec: "vp8",
-    audioCodecs: ["auto", "opus"],
-    defaultAudioCodec: "opus",
+    audioCodecs: ["auto", "vorbis", "opus"],
+    defaultAudioCodec: "vorbis",
     supportsSubtitles: false,
   },
   {
@@ -81,7 +81,7 @@ export const FORMAT_LIST: FormatDefinition[] = [
     description: "Flexible Matroska container with broad codec & track support",
     videoCodecs: ["auto", "h264", "h265", "vp9", "av1", "vp8", "mpeg4"],
     defaultVideoCodec: "h264",
-    audioCodecs: ["auto", "aac", "opus", "mp3"],
+    audioCodecs: ["auto", "aac", "vorbis", "mp3", "opus"],
     defaultAudioCodec: "aac",
     supportsSubtitles: true,
   },
@@ -105,6 +105,7 @@ export const VIDEO_CODEC_LABELS: Record<VideoCodecOption, string> = {
 export const AUDIO_CODEC_LABELS: Record<AudioCodecOption, string> = {
   auto: "Auto (Recommended)",
   aac: "AAC",
+  vorbis: "Vorbis",
   opus: "Opus",
   mp3: "MP3",
 };
@@ -144,7 +145,7 @@ export function createDefaultSettings(
   const mobile = isMobileDevice();
   return {
     outputFormat,
-    resolution: mobile && source.height > 720 ? "720p" : "original",
+    resolution: mobile && (source.height === 0 || source.height > 720) ? "720p" : "original",
     fps: "original",
     qualityPreset: "balanced",
     qualityValue: 70,
